@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard Gobierno TIC – Agroindustrial Andina S.A.C.</title>
+  <!-- ECharts CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;          /* slate-900 */
+      --panel: #111827;       /* gray-900 */
+      --muted: #1f2937;       /* gray-800 */
+      --text: #e5e7eb;        /* gray-200 */
+      --text-dim: #9ca3af;    /* gray-400 */
+      --primary: #22c55e;     /* green-500 */
+      --accent: #3b82f6;      /* blue-500 */
+      --warn: #ef4444;        /* red-500 */
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell;
+      background: radial-gradient(1200px 600px at 80% -20%, rgba(59,130,246,.08), transparent),
+                  radial-gradient(900px 500px at 0% 120%, rgba(34,197,94,.06), transparent),
+                  var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 22px clamp(16px, 4vw, 40px);
+    }
+    .title { font-size: clamp(18px, 2.2vw, 28px); font-weight: 800; letter-spacing: .2px; }
+    .subtitle { color: var(--text-dim); font-weight: 500; font-size: .95rem; }
+
+    .controls {
+      display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(180px, 1fr));
+      padding: 0 clamp(16px, 4vw, 40px) 18px;
+      display: none;
+    }
+    .ctrl {
+      background: linear-gradient(180deg, var(--muted), rgba(17,24,39,.7));
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow);
+    }
+    .ctrl label { display: block; font-size: .82rem; color: var(--text-dim); margin-bottom: 8px; }
+    .ctrl input[type="number"], .ctrl input[type="range"] {
+      width: 100%; background: #0b1220; border: 1px solid #1f2937; color: var(--text);
+      border-radius: 10px; padding: 8px 10px; outline: none; font-size: .95rem;
+    }
+    .ctrl input[type="range"] { height: 30px; }
+
+    .grid {
+      display: grid; gap: 18px; padding: 0 clamp(16px, 4vw, 40px) 40px;
+      grid-template-columns: repeat(12, 1fr);
+    }
+    .card {
+      grid-column: span 4; min-height: 300px; background: linear-gradient(180deg, var(--panel), rgba(17,24,39,.8));
+      border: 1px solid rgba(255,255,255,.06); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 14px; position: relative; overflow: hidden;
+    }
+    .card.lg { grid-column: span 6; }
+    .card .card-head { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 6px 10px; }
+    .card .card-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .card .card-head span { color: var(--text-dim); font-size: .8rem; }
+    .chart { width: 100%; height: 260px; }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 0 clamp(16px, 4vw, 40px) 14px; }
+    .kpi {
+      background: linear-gradient(180deg, var(--muted), rgba(17,24,39,.7));
+      border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 12px 14px;
+    }
+    .kpi .label { color: var(--text-dim); font-size: .8rem; }
+    .kpi .value { font-size: 1.3rem; font-weight: 800; }
+
+    @media (max-width: 1200px) { .card { grid-column: span 6; } .controls { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 800px) { .card, .card.lg { grid-column: span 12; } .kpis { grid-template-columns: repeat(2, 1fr);} .controls{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title">Dashboard Gobierno TIC</div>
+      <div class="subtitle">Agroindustrial Andina S.A.C. • Vista ejecutiva</div>
+    </div>
+    <button id="refresh" style="background:var(--accent);color:white;border:none;padding:10px 14px;border-radius:12px;font-weight:700;box-shadow:var(--shadow);cursor:pointer;display: none;">Actualizar gráficos</button>
+  </header>
+
+  <!-- KPIs principales para lectura rápida -->
+  <section class="kpis" id="kpiRow"></section>
+
+  <!-- Controles dinámicos -->
+  <section class="controls">
+    <div class="ctrl">
+      <label>Disponibilidad ERP (%)</label>
+      <input type="range" id="uptime" min="95" max="100" step="0.01" value="99.92" />
+    </div>
+    <div class="ctrl">
+      <label>MTTR Antes (h)</label>
+      <input type="number" id="mttrBefore" value="6.5" step="0.1" />
+    </div>
+    <div class="ctrl">
+      <label>MTTR Después (h)</label>
+      <input type="number" id="mttrAfter" value="2.8" step="0.1" />
+    </div>
+    <div class="ctrl">
+      <label>Satisfacción Antes (1-5)</label>
+      <input type="number" id="satBefore" value="2.9" step="0.1" min="1" max="5" />
+    </div>
+    <div class="ctrl">
+      <label>Satisfacción Después (1-5)</label>
+      <input type="number" id="satAfter" value="4.3" step="0.1" min="1" max="5" />
+    </div>
+    <div class="ctrl">
+      <label>% Proyectos a tiempo</label>
+      <input type="range" id="onTime" min="0" max="100" value="80" />
+    </div>
+    <div class="ctrl">
+      <label>Ahorro Financiero (USD)</label>
+      <input type="number" id="savings" value="50000" step="1000" />
+    </div>
+    <div class="ctrl">
+      <label>Base de Costos (USD) • para Waterfall</label>
+      <input type="number" id="costBase" value="100000" step="1000" />
+    </div>
+    <div class="ctrl">
+      <label>Productividad: incremento (%)</label>
+      <input type="range" id="productivity" min="0" max="100" value="12" />
+    </div>
+  </section>
+
+  <!-- Grillas de gráficos -->
+  <section class="grid">
+    <article class="card">
+      <div class="card-head"><h3>Disponibilidad de Sistemas</h3><span>Uptime ERP</span></div>
+      <div id="chart-uptime" class="chart"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h3>Gestión de Incidentes</h3><span>MTTR (Antes vs Después)</span></div>
+      <div id="chart-mttr" class="chart"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h3>Satisfacción de Usuarios</h3><span>Escala 1–5</span></div>
+      <div id="chart-sat" class="chart"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h3>Ahorro Financiero</h3><span>Waterfall (Base → Ahorro → Resultado)</span></div>
+      <div id="chart-savings" class="chart" style="height:320px"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h3>Proyectos a Tiempo</h3><span>Indicador radial</span></div>
+      <div id="chart-ontime" class="chart"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h3>Productividad Agrícola</h3><span>Evolución</span></div>
+      <div id="chart-prod" class="chart"></div>
+    </article>
+  </section>
+
+<script>
+  // ---------- Datos iniciales
+  const state = {
+    uptime: 99.92,
+    mttrBefore: 6.5,
+    mttrAfter: 2.8,
+    satBefore: 2.9,
+    satAfter: 4.3,
+    onTime: 80,
+    savings: 50000,
+    costBase: 100000,
+    productivity: 12
+  };
+
+  // ---------- Utilidades
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString('es-PE');
+
+  function renderKPIs(){
+    const kpiRow = document.getElementById('kpiRow');
+    kpiRow.innerHTML = '';
+    const items = [
+      {label:'Uptime ERP', value: state.uptime.toFixed(2) + '%'},
+      {label:'MTTR', value: `${state.mttrBefore.toFixed(1)}h → ${state.mttrAfter.toFixed(1)}h`},
+      {label:'Satisfacción', value: `${state.satBefore.toFixed(1)}/5 → ${state.satAfter.toFixed(1)}/5`},
+      {label:'% Proyectos a tiempo', value: state.onTime + '%'},
+      {label:'Ahorro financiero', value: 's/' + fmt(state.savings)},
+      {label:'Productividad (∆)', value: '+' + state.productivity + '%'}
+    ];
+    items.forEach(k => {
+      const el = document.createElement('div');
+      el.className = 'kpi';
+      el.innerHTML = `<div class="label">${k.label}</div><div class="value">${k.value}</div>`;
+      kpiRow.appendChild(el);
+    });
+  }
+
+  // ---------- Instancia de charts
+  const chartUptime = echarts.init($("chart-uptime"));
+  const chartMttr = echarts.init($("chart-mttr"));
+  const chartSat = echarts.init($("chart-sat"));
+  const chartSavings = echarts.init($("chart-savings"));
+  const chartOnTime = echarts.init($("chart-ontime"));
+  const chartProd = echarts.init($("chart-prod"));
+
+  // ---------- Renderizadores
+  function drawUptime(){
+    chartUptime.setOption({
+      backgroundColor: 'transparent',
+      series: [{
+        type: 'gauge', center: ['50%','60%'], startAngle: 200, endAngle: -20,
+        min: 95, max: 100, splitNumber: 10,
+        pointer: { show: true, length: '70%', width: 6 },
+        progress: { show: true, width: 12 },
+        axisLine: { lineStyle: { width: 12, color: [[0.5,'#ef4444'],[0.8,'#f59e0b'],[1,'#22c55e']] }},
+        axisTick: { distance: -18, length: 6, lineStyle: { color: '#9ca3af' } },
+        splitLine: { distance: -18, length: 12, lineStyle: { color: '#9ca3af' } },
+        axisLabel: { color: '#9ca3af', fontSize: 10 },
+        detail: { valueAnimation: true, formatter: '{value}%', color: '#e5e7eb', fontSize: 18, offsetCenter: [0, '60%'] },
+        data: [{ value: state.uptime }]
+      }],
+      tooltip: { trigger: 'item' }
+    });
+  }
+
+  function drawMttr(){
+    chartMttr.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      xAxis: { type: 'category', data: ['Antes','Después'], axisLabel:{color:'#9ca3af'} },
+      yAxis: { type: 'value', name: 'Horas', axisLabel:{color:'#9ca3af'} },
+      series: [{
+        type: 'bar',
+        data: [state.mttrBefore, state.mttrAfter],
+        itemStyle: {
+          color: function(p){ return p.dataIndex === 0 ? '#ef4444' : '#22c55e'; }
+        },
+        label: { show: true, position: 'top', formatter: '{c}h' }
+      }]
+    });
+  }
+
+  function drawSatisfaction(){
+    chartSat.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      legend: { data:['Satisfacción'], textStyle:{color:'#e5e7eb'} },
+      xAxis: { type: 'category', data: ['Antes','Después'], axisLabel:{color:'#9ca3af'} },
+      yAxis: { type: 'value', min: 0, max: 5, axisLabel:{color:'#9ca3af'} },
+      series: [{
+        name: 'Satisfacción', type: 'line', smooth: true,
+        data: [state.satBefore, state.satAfter],
+        areaStyle: { opacity: .15 }, symbolSize: 12
+      }]
+    });
+  }
+
+  function drawSavings(){
+    const base = Math.max(state.costBase, state.savings + 1); // asegura base >= ahorro
+    const after = base - state.savings;
+    // Waterfall mediante barras apiladas
+    const helper = [base, after, 0];
+    const actual = [0, state.savings * -1, after];
+
+    chartSavings.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', valueFormatter: v => 's/' + fmt(Math.abs(v)) },
+      legend: { data:['Variación','Resultado'], textStyle:{color:'#e5e7eb'} },
+      xAxis: { type: 'category', data: ['Costo Base','Ahorro','Costo Final'], axisLabel:{color:'#9ca3af'} },
+      yAxis: { type: 'value', axisLabel:{color:'#9ca3af', formatter: v => 's/' + fmt(v)} },
+      series: [
+        { name:'helper', type:'bar', stack:'total', itemStyle:{borderColor:'transparent', color:'transparent'}, data: helper },
+        { name:'Variación', type:'bar', stack:'total', data:[0, -state.savings, 0],
+          itemStyle:{ color: function(p){ return p.data < 0 ? '#22c55e' : '#ef4444'; } },
+          label: { show: true, position:'top', formatter: (p)=> p.data===0?'': (p.data<0?'-s/'+fmt(Math.abs(p.data)):'s/'+fmt(p.data)) }
+        },
+        { name:'Resultado', type:'bar', data:[base, null, after],
+          itemStyle:{ color:'#3b82f6' },
+          label: { show: true, position:'top', formatter: (p)=> p.data ? 's/'+fmt(p.data) : '' }
+        }
+      ]
+    });
+  }
+
+  function drawOnTime(){
+    chartOnTime.setOption({
+      backgroundColor: 'transparent',
+      series: [{
+        type: 'gauge', startAngle: 90, endAngle: -270, center:['50%','55%'],
+        progress: { show: true, overlap: false, roundCap: true, clip: false },
+        axisLine: { lineStyle: { width: 18, color: [[0.5,'#ef4444'],[0.8,'#f59e0b'],[1,'#22c55e']] } },
+        pointer: { show: false },
+        axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
+        data: [{ value: state.onTime, name: '% a tiempo' }],
+        detail: { formatter: '{value}%', color:'#e5e7eb', fontSize: 22, offsetCenter:[0,'0%'] }
+      }]
+    });
+  }
+
+  function drawProductivity(){
+    chartProd.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      xAxis: { type: 'category', data: ['Antes','Después'], axisLabel:{color:'#9ca3af'} },
+      yAxis: { type: 'value', axisLabel:{color:'#9ca3af'}, name: 'Índice (base 100)' },
+      series: [{
+        type: 'line', smooth: true, symbolSize: 12,
+        data: [100, 100*(1 + state.productivity/100)],
+        areaStyle: { opacity: .15 }
+      }]
+    });
+  }
+
+  function drawAll(){
+    renderKPIs();
+    drawUptime();
+    drawMttr();
+    drawSatisfaction();
+    drawSavings();
+    drawOnTime();
+    drawProductivity();
+  }
+
+  // ---------- Eventos
+  [
+    'uptime','mttrBefore','mttrAfter','satBefore','satAfter','onTime','savings','costBase','productivity'
+  ].forEach(id => {
+    $(id).addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      state[id] = isNaN(v) ? state[id] : v;
+      drawAll();
+    });
+  });
+
+  $('refresh').addEventListener('click', drawAll);
+  window.addEventListener('resize', () => {
+    chartUptime.resize(); chartMttr.resize(); chartSat.resize(); chartSavings.resize(); chartOnTime.resize(); chartProd.resize();
+  });
+
+  // Inicial
+  drawAll();
+</script>
+</body>
+</html>
